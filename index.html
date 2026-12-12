@@ -28,6 +28,7 @@ button:focus-visible{outline:3px solid #ffd60a;outline-offset:2px}
 .ttl{display:flex;align-items:center;gap:8px 10px;flex:1 1 100%;flex-wrap:wrap}
 .acts{display:flex;gap:6px;flex:none}
 .ab{height:40px;padding:0 14px;border-radius:10px;background:#fff;color:var(--desk);font-weight:600;font-size:14px;white-space:nowrap}
+.ab.sub{background:#ffffff1f;color:#fff}
 .ab.mk{background:none;color:#ff8a93;border:2px solid var(--acc)}
 .ab.mk[aria-pressed=true]{background:var(--acc);color:#fff}
 @media(max-width:600px){.prog{flex-basis:100%;order:3}.ab{padding:0 10px}}
@@ -61,7 +62,7 @@ button:focus-visible{outline:3px solid #ffd60a;outline-offset:2px}
   <div class="ttl">
     <h1 id="title"></h1>
     <button class="prog" id="prog" aria-label="문제 목록 열기"><span id="ptxt"></span><span class="pb"><i id="pbar"></i></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg></button>
-    <div class="acts"><button class="ab" id="g1">이 문제 채점</button><button class="ab" id="g2">푼 문제 채점</button><button class="ab mk" id="mkbtn" aria-pressed="false">오답 마크</button></div>
+    <div class="acts"><button class="ab" id="g1">이 문제 채점</button><button class="ab" id="g2">푼 문제 채점</button><button class="ab sub" id="rsbtn">초기화</button><button class="ab mk" id="mkbtn" aria-pressed="false">오답 마크</button></div>
   </div>
   <div id="tools" role="toolbar" aria-label="필기 도구"></div>
 </header>
@@ -156,6 +157,7 @@ button:focus-visible{outline:3px solid #ffd60a;outline-offset:2px}
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="layer" id="lst" hidden><div class="card" id="lstcard" role="dialog" aria-label="문제 목록"></div></div>
 <div class="layer" id="res" hidden><div class="card" id="rescard" role="dialog" aria-label="채점 결과"></div></div>
+<div class="layer" id="rst" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="rsth"><h2 id="rsth">초기화</h2><p>고른 답, 채점 결과, 필기를 지우고 안 푼 상태로 되돌려요. 오답 마크는 남겨 둬요.</p><div class="ra"><button class="btn" id="rsno">취소</button><button class="btn" id="rsone">이 문제만</button><button class="btn pri" id="rsall">전체 문제</button></div></div></div>
 <div class="layer" id="dlg" hidden><div class="card" role="dialog" aria-modal="true"><p id="dlgmsg"></p><div class="ra"><button class="btn" id="dlgno">취소</button><button class="btn pri" id="dlgyes">채점하기</button></div></div></div>
 
 <script>
@@ -457,6 +459,19 @@ function toggleMark(){
 $('g1').addEventListener('click',gradeOne);
 $('g2').addEventListener('click',gradeDone);
 $('mkbtn').addEventListener('click',toggleMark);
+function resetOne(){
+ const q=Q[cur];
+ delete S.ans[q.id];delete S.gr[q.id];delete S.ink[q.id];delete hist[q.id];
+ save();render();toast(`${q.sec}절 ${+q.no}번을 초기화했어요`);
+}
+function resetAll(){
+ S={ans:{},ink:{},gr:{},mk:S.mk,cur:0,z:S.z};for(const k in hist)delete hist[k];
+ go(0);toast('전체 문제를 초기화했어요');
+}
+$('rsbtn').addEventListener('click',()=>{$('rst').hidden=false;$('rsone').focus()});
+$('rsno').addEventListener('click',()=>{$('rst').hidden=true});
+$('rsone').addEventListener('click',()=>{$('rst').hidden=true;resetOne()});
+$('rsall').addEventListener('click',()=>{$('rst').hidden=true;resetAll()});
 function showRes(){
  const G=Q.filter(isG),ok=G.filter(q=>S.ans[q.id]===q.ans).length;
  const cut=s=>s.length>32?s.slice(0,32)+'…':s;
@@ -470,11 +485,11 @@ $('rescard').addEventListener('click',e=>{
  const r=e.target.closest('[data-r]');
  if(r){$('res').hidden=true;go(+r.dataset.r);return}
  if(e.target.closest('#back'))$('res').hidden=true;
- if(e.target.closest('#again'))ask('답, 채점, 필기를 모두 지우고 1번부터 다시 풀까요? 오답 마크는 남겨 둬요.',()=>{S={ans:{},ink:{},gr:{},mk:S.mk,cur:0};for(const k in hist)delete hist[k];$('res').hidden=true;go(0)});
+ if(e.target.closest('#again'))ask('답, 채점, 필기를 모두 지우고 1번부터 다시 풀까요? 오답 마크는 남겨 둬요.',()=>{S={ans:{},ink:{},gr:{},mk:S.mk,cur:0,z:S.z};for(const k in hist)delete hist[k];$('res').hidden=true;go(0)});
 });
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'){$('res').hidden=true;$('dlg').hidden=true;$('lst').hidden=true}
- if(!$('res').hidden||!$('dlg').hidden||!$('lst').hidden)return;
+ if(e.key==='Escape'){$('res').hidden=true;$('dlg').hidden=true;$('lst').hidden=true;$('rst').hidden=true}
+ if(!$('res').hidden||!$('dlg').hidden||!$('lst').hidden||!$('rst').hidden)return;
  if(e.key==='ArrowRight'&&cur<Q.length-1)go(cur+1);
  if(e.key==='ArrowLeft'&&cur>0)go(cur-1);
  if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();$('undo').click()}
